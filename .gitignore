@@ -54,7 +54,7 @@ report/main.pdf
 .DS_Store
 Thumbs.db
 
-data/
+
 datasets/
 *.csv
 *.parquet
