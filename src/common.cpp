@@ -2,7 +2,7 @@
 // Created by ilyes on 12/14/2026.
 //
 
-#include "common.h"
+#include "../include/common.h"
 
 #include <cstdio>
 
@@ -32,7 +32,7 @@ bool open_dataset(const char* root, const int n, FILE** instances_file, FILE** i
 }
 
 bool read_instance(FILE* instances_file, FILE* items_file, const int n, Instance* inst) {
-    if (fscanf(instances_file, " %31[^,],%*[^,],%*d,%*d,%d", inst->id, &inst->capacity) != 2) {
+    if (fscanf(instances_file, " %9[^,],%*[^,],%*d,%*d,%d", inst->id, &inst->capacity) != 2) {
         return false;
     }
     inst->n = n;
@@ -42,7 +42,7 @@ bool read_instance(FILE* instances_file, FILE* items_file, const int n, Instance
     for (int j = 0; j < n; j++) {
         char itemid[9];
         int index, w, p;
-        if (fscanf(items_file, " %31[^,],%d,%d,%d", itemid, &index, &w, &p) != 4 ||
+        if (fscanf(items_file, " %9[^,],%d,%d,%d", itemid, &index, &w, &p) != 4 ||
             index < 1 || index > n) {
             free_instance(inst);
             return false;
