@@ -2,7 +2,7 @@
 // Created by ilyes on 12/14/2026.
 //
 
-#include "../include/common.h"
+#include "common.h"
 
 #include <cstdio>
 
