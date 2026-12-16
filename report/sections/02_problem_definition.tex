@@ -1,0 +1,19 @@
+\section{Problem Definition}
+
+\subsection*{0/1 Knapsack}
+For $n$ items, item $i$ has value $v_i$ and weight $w_i$, and the capacity is $W$.
+With binary variables $x_i$, solve
+\[
+\max \sum_{i=1}^{n} v_i x_i
+\quad \text{subject to} \quad
+\sum_{i=1}^{n} w_i x_i \le W,\qquad x_i\in\{0,1\}.
+\]
+
+\subsection*{Fractional Knapsack}
+For fractional knapsack, $x_i\in[0,1]$ denotes the fraction taken from item $i$.
+The objective remains
+\[
+\max \sum v_i x_i
+\quad \text{subject to} \quad
+\sum w_i x_i\le W,\qquad 0\le x_i\le1.
+\]

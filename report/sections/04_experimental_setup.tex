@@ -1,0 +1,43 @@
+\section{Experimental Setup}
+
+\subsection*{Datasets}
+The repository contains benchmark folders for the following item counts:
+\[
+n\in\{10,20,30,50,75,100,150,250,400,650,1000,1600,2500,4000,10000\}.
+\]
+Each folder contains 1000 rows in an
+\texttt{instances\_n*.csv} file and the matching items in
+\texttt{items\_n*.csv}. The CSV fields used are \texttt{instance\_id}, \texttt{n},
+\texttt{capacity}, \texttt{item\_index}, \texttt{weight}, and \texttt{profit}.
+
+\subsection*{Environment}
+The experiments were executed on Windows using an Intel Core i5-1235U processor,
+12 logical processors, and 16 GB RAM. The C++ executable was compiled with
+MinGW-w64 GCC 6.3.0 and C++17 options \texttt{-O2 -Wall -Wextra}. Python 3.13
+ran the benchmark and plotting scripts.
+
+\subsection*{Measurement protocol}
+Every result contains execution time, process peak working-set memory, instance
+metadata, and status. The repeated runner executes a complete benchmark configuration
+three times and the plot script computes arithmetic means. A per-run timeout is
+reported as \texttt{timeout}; no timeout value is invented or included in averages.
+The repeatable runner supports \texttt{--sizes}, \texttt{--replicates},
+\texttt{--runs}, and \texttt{--timeout}. Executing \texttt{--replicates 0} processes
+every row in a selected benchmark folder. The reported exhaustive and dynamic
+programming figures used three repetitions of representative replicates because
+the full exhaustive 1000-instance sweep is not practical at $n\ge20$ under a
+30-second timeout.
+
+\begin{table}[H]
+\centering
+\caption{Tools and algorithms}
+\begin{tabular}{lll}
+\toprule
+\textbf{Paradigm} & \textbf{Names} & \textbf{Implementation}\\
+\midrule
+Exhaustive & dfs\_rec, dfs\_it, bfs & src/exhaustive.cpp\\
+Dynamic programming & dp\_td, dp\_bu & src/dp.cpp\\
+Fractional greedy & g\_value, g\_weight, g\_ratio & src/greedy.cpp\\
+\bottomrule
+\end{tabular}
+\end{table}

@@ -1,0 +1,13 @@
+\section{Introduction}
+
+The knapsack problem~\cite{cormen2009} represents a fundamental decision problem in combinatorial
+optimization. Given a set of items having values and weights and a capacity $W$, the
+0/1 variant requires deciding whether to include or exclude each item. The fractional
+variant permits a fraction of each item to be taken.
+
+This project implements three exhaustive strategies (recursive DFS, iterative DFS,
+and BFS), two dynamic-programming strategies (top-down memoization and bottom-up
+tabulation), and three fractional-knapsack greedy strategies (highest value, lowest
+weight, and highest value-to-weight ratio). Their implementations are evaluated on
+the provided benchmark datasets, compared experimentally, and related to theoretical
+time and space complexity.

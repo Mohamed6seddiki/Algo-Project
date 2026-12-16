@@ -1,0 +1,132 @@
+\section{Experimental Results}
+
+\begin{table}[H]
+\centering
+\caption{Theoretical complexity and implementation data structures}
+\begin{tabular}{p{2.8cm}p{2.8cm}p{2.8cm}p{5cm}}
+\toprule
+\textbf{Algorithm} & \textbf{Worst time} & \textbf{Auxiliary space}
+& \textbf{Main data structures}\\
+\midrule
+Recursive DFS & $O(2^n)$ & $O(n)$ recursion & Recursion stack and selection vector\\
+Iterative DFS & $O(2^n)$ & $O(n)$ branch + $O(2^n)$ terminal states &
+Explicit stack, state copies, selection arrays\\
+BFS & $O(2^n)$ & $O(2^n)$ frontier & FIFO queue and state copies\\
+DP top-down & $O(nW)$ & $O(nW)$ & Recursion stack and memoization table\\
+DP bottom-up & $O(nW)$ & $O(nW)$ & Two/three-dimensional DP table\\
+Highest value & $O(n\log n)$ & $O(n)$ & Sorted item vector\\
+Lowest weight & $O(n\log n)$ & $O(n)$ & Sorted item vector\\
+Highest ratio & $O(n\log n)$ & $O(n)$ & Sorted item vector\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection*{Exhaustive search}
+Table~\ref{tab:exhaustive} summarizes the repeated small-instance measurements.
+All three exhaustive algorithms agreed on the optimum value for the $n=10$
+instances and the successfully completed $n=20$ instances. BFS was slower and
+hit 30-second or 120-second limits on larger cases. Recursive DFS and iterative
+DFS had approximately the same asymptotic behavior, with implementation overhead
+and memory layout producing small empirical differences.
+
+\begin{table}[H]
+\centering
+\caption{Mean exhaustive-search time and memory}
+\label{tab:exhaustive}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Algorithm} & \textbf{$n$} & \textbf{Mean time (ms)} &
+\textbf{Mean memory (KB)} & \textbf{Status}\\
+\midrule
+dfs\_rec & 10 & 0.222 & 5826 & completed\\
+dfs\_it & 10 & 0.607 & 5833 & completed\\
+bfs & 10 & 0.662 & 5904 & completed\\
+dfs\_rec & 20 & 13341 & 81337 & completed\\
+dfs\_it & 20 & 13754 & 81420 & completed\\
+bfs & 20 & 19213 & 65671 & completed on successful runs\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{time_exhaustive.png}
+\caption{Mean execution time of exhaustive-search implementations}
+\end{figure}
+
+\subsection*{Dynamic programming}
+Table~\ref{tab:dp} compares both dynamic-programming implementations.
+Bottom-up tabulation was faster and more predictable across the tested instances;
+top-down memoization also produced the same optimum values.
+
+\begin{table}[H]
+\centering
+\caption{Dynamic-programming summary}
+\label{tab:dp}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{$n$} & \textbf{dp\_td time (ms)} &
+\textbf{dp\_bu time (ms)} & \textbf{dp\_td memory (KB)} &
+\textbf{dp\_bu memory (KB)}\\
+\midrule
+10 & 0.000 & 0.223 & 5976 & 5996\\
+20 & 1.107 & 0.916 & 6575 & 6612\\
+50 & 9.660 & 4.753 & 9640 & 9717\\
+100 & 54.442 & 23.096 & 29948 & 30183\\
+250 & 258.979 & 103.233 & 125531 & 125999\\
+400 & 592.914 & 224.807 & 280095 & 280778\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{time_dynamic_programming.png}
+\caption{Recursive top-down and iterative bottom-up dynamic programming}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{time_exhaustive_vs_dp.png}
+\caption{Exhaustive search compared with dynamic programming}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{memory_dynamic_programming.png}
+\caption{Peak memory of the two dynamic-programming implementations}
+\end{figure}
+
+\subsection*{Fractional knapsack}
+The three greedy strategies were tested through $n=10000$. Their run time remained
+small relative to exhaustive search and dynamic programming. For an individual
+instance, the ratios are not guaranteed to equal the value or weight strategies.
+The ratio strategy is the only one guaranteed to maximize fractional value.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{time_greedy.png}
+\caption{Execution time of the three fractional-knapsack strategies}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Representative fractional-knapsack values}
+\label{tab:greedyvalues}
+\begin{tabular}{lrrrr}
+\toprule
+\textbf{Instance} & \textbf{Highest value} & \textbf{Lowest weight}
+& \textbf{Highest ratio} & \textbf{0/1 DP optimum}\\
+\midrule
+KB000001 & 3269.214 & 2687.640 & 3502.038 & 3310\\
+KB000002 & 3546.030 & 3124.701 & 3613.799 & 3523\\
+KB000003 & 4308.020 & 4063.693 & 4342.453 & 3946\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:greedyvalues} shows that the strategies do not always obtain the
+same value. The ratio strategy produced the largest total value in all three
+examples. It can exceed the 0/1 optimum for fractional instances because fractional
+parts are allowed; therefore, values in the last two columns must not be interpreted
+as two implementations of the same problem variant.
