@@ -7,59 +7,59 @@ Recursive DFS explores the binary decision tree associated with including or
 excluding each item. The state contains the next item, accumulated weight, accumulated
 value, and binary selection vector. Every infeasible include branch is pruned.
 The worst-case time complexity is $O(2^n)$ and the worst-case recursion-stack
-space is $O(n)$. The implementation also retains all completed states for the
-maximum comparison, giving additional implementation-dependent storage.
+space is $O(n)$. The current selection vector is changed in place; only when a
+better value is found is the selected solution copied into the result.
 
 \begin{verbatim}
 ALGORITHM RecursiveDFS(items, W)
-    bestValue <- -infinity
+    bestValue <- 0
     bestSelection <- empty
     DFS(0, 0, 0, emptySelection)
 
 PROCEDURE DFS(i, currentWeight, currentValue, selection)
-    IF i = n OR currentWeight >= W THEN
-        IF currentValue > bestValue THEN
-            bestValue <- currentValue
-            bestSelection <- copy(selection)
+    IF currentValue > bestValue THEN
+        bestValue <- currentValue
+        bestSelection <- copy(selection)
+    IF i = n THEN
         RETURN
 
-    IF currentWeight + weight[i] <= W THEN
-        selection[i] <- 1
-        DFS(i + 1,
-            currentWeight + weight[i],
-            currentValue + value[i],
-            selection)
-        selection[i] <- 0
-
     DFS(i + 1, currentWeight, currentValue, selection)
+    IF value[i] > 0 AND currentWeight + weight[i] <= W THEN
+        selection[i] <- 1
+        DFS(i + 1, currentWeight + weight[i],
+            currentValue + value[i], selection)
+        selection[i] <- 0
 
 RETURN bestValue, bestSelection
 \end{verbatim}
 
 \subsubsection{Iterative DFS}
 Iterative DFS simulates recursive exploration with an explicit stack. It pushes
-the excluded branch and the included branch as partial states. The two main
-implementation states are the work stack and the stack of terminal states used to
-select the optimum. Its theoretical time remains $O(2^n)$.
+the excluded branch and the included branch as partial states. It updates the
+best solution as each state is visited instead of storing every terminal state.
+The search work stack holds at most $O(n)$ states, but each state contains an
+$O(n)$ selection vector, so this implementation uses $O(n^2)$ worst-case space.
+Its theoretical time remains $O(2^n)$.
 
 \begin{verbatim}
 ALGORITHM IterativeDFS(items, W)
     work <- empty stack
-    terminals <- empty stack
+    bestValue <- 0
+    bestSelection <- empty
     work.push(initialState)
 
     WHILE work is not empty DO
         state <- work.pop()
+        IF state.value > bestValue THEN
+            bestValue <- state.value
+            bestSelection <- state.selection
         i <- state.next
 
-        IF i = n OR state.weight >= W THEN
-            terminals.push(state)
-        ELSE
+        IF i < n THEN
             excluded <- copy(state)
             excluded.next <- i + 1
             work.push(excluded)
-
-            IF state.weight + weight[i] <= W THEN
+            IF value[i] > 0 AND state.weight + weight[i] <= W THEN
                 included <- copy(state)
                 included.selection[i] <- 1
                 included.value <- state.value + value[i]
@@ -67,33 +67,37 @@ ALGORITHM IterativeDFS(items, W)
                 included.next <- i + 1
                 work.push(included)
 
-    RETURN maximumValueState(terminals)
+    RETURN bestValue, bestSelection
 \end{verbatim}
 
 \subsubsection{Breadth-First Search}
 BFS uses a FIFO queue and enumerates partial solutions level by level. The queue
 contains states that have made decisions for the same number of items. It has
-worst-case time $O(2^n)$. Unlike DFS, BFS can retain a large level frontier; in the
-binary tree, the frontier can contain $O(2^n)$ states.
+worst-case time $O(2^n)$. Unlike DFS, BFS can retain a large level frontier; the
+implementation has a 128 MiB estimated queue-state limit and reports
+\texttt{RESOURCE\_LIMIT} if it is reached. State count is $O(2^n)$ and stored
+selection vectors make the worst-case byte space $O(n2^n)$.
 
 \begin{verbatim}
 ALGORITHM BFS(items, W)
     workQueue <- empty queue
-    terminals <- empty stack
+    bestValue <- 0
+    bestSelection <- empty
     workQueue.enqueue(initialState)
 
     WHILE workQueue is not empty DO
         state <- workQueue.dequeue()
+        IF state.value > bestValue THEN
+            bestValue <- state.value
+            bestSelection <- state.selection
         i <- state.next
 
-        IF i = n OR state.weight >= W THEN
-            terminals.push(state)
-        ELSE
+        IF i < n THEN
             excluded <- copy(state)
             excluded.next <- i + 1
             workQueue.enqueue(excluded)
 
-            IF state.weight + weight[i] <= W THEN
+            IF value[i] > 0 AND state.weight + weight[i] <= W THEN
                 included <- copy(state)
                 included.selection[i] <- 1
                 included.value <- state.value + value[i]
@@ -101,7 +105,7 @@ ALGORITHM BFS(items, W)
                 included.next <- i + 1
                 workQueue.enqueue(included)
 
-    RETURN maximumValueState(terminals)
+    RETURN bestValue, bestSelection
 \end{verbatim}
 
 \subsection{Dynamic Programming}
@@ -112,7 +116,7 @@ $i,\ldots,n-1$ with remaining capacity $r$. The recurrence is
 \[
 \mathrm{dp}(i,r)=
 \begin{cases}
-0,&i=n\ \text{or}\ r=0,\\
+0,&i=n,\\
 \mathrm{dp}(i+1,r),&w_i>r,\\
 \max(\mathrm{dp}(i+1,r),v_i+\mathrm{dp}(i+1,r-w_i)),&w_i\le r.
 \end{cases}
@@ -129,7 +133,7 @@ ALGORITHM DPTopDown(items, W)
     RETURN best, selected
 
 FUNCTION Solve(i, remaining)
-    IF i = n OR remaining = 0 THEN
+    IF i = n THEN
         RETURN 0
     IF memo[i][remaining] != UNVISITED THEN
         RETURN memo[i][remaining]
@@ -220,11 +224,15 @@ PROCEDURE FillFractionally(sortedItems, W)
     selected <- empty
 
     FOR each item in sortedItems DO
+        IF weight[item] = 0 AND value[item] > 0 THEN
+            selected[item] <- 1
+            totalValue <- totalValue + value[item]
+
+    FOR each item in sortedItems DO
+        IF weight[item] = 0 THEN CONTINUE
         IF remaining <= 0 THEN BREAK
 
-        IF weight[item] <= 0 THEN
-            fraction <- 1
-        ELSE IF weight[item] <= remaining THEN
+        IF weight[item] <= remaining THEN
             fraction <- 1
         ELSE
             fraction <- remaining / weight[item]

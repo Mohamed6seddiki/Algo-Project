@@ -21,12 +21,19 @@ Every result contains execution time, process peak working-set memory, instance
 metadata, and status. The repeated runner executes a complete benchmark configuration
 three times and the plot script computes arithmetic means. A per-run timeout is
 reported as \texttt{timeout}; no timeout value is invented or included in averages.
+For operations completing in less than 20 ms, the executable repeats the same
+algorithm call until the measured batch reaches 20 ms (up to 1000 calls) and
+reports the per-call mean. This reduces zero-valued measurements caused by timer
+resolution.
 The repeatable runner supports \texttt{--sizes}, \texttt{--replicates},
 \texttt{--runs}, and \texttt{--timeout}. Executing \texttt{--replicates 0} processes
-every row in a selected benchmark folder. The reported exhaustive and dynamic
-programming figures used three repetitions of representative replicates because
-the full exhaustive 1000-instance sweep is not practical at $n\ge20$ under a
-30-second timeout.
+every row in a selected benchmark folder. The measurements in this updated report
+use three representative instances per size and three repetitions for $n=10$ and
+$n=20$ exact comparisons, and for DP/greedy comparisons through $n=30$. Exhaustive
+search at $n=30$ uses one representative instance, three repetitions, and a
+2-second per-run timeout. These are representative samples, not all 1000 rows in
+each provided dataset. DP tables are protected by a 512 MiB estimated allocation
+limit; an exceeded limit is reported as \texttt{resource\_limit}.
 
 \begin{table}[H]
 \centering

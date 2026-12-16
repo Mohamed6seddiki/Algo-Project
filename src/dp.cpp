@@ -2,9 +2,31 @@
 
 #include <algorithm>
 #include <cstddef>
+#include <limits>
+#include <stdexcept>
 #include <vector>
 
 namespace {
+
+void ensureTableFits(std::size_t rows, long long capacity) {
+    if (capacity < 0 ||
+        static_cast<unsigned long long>(capacity) >=
+            static_cast<unsigned long long>(std::numeric_limits<std::size_t>::max())) {
+        throw std::runtime_error("RESOURCE_LIMIT: DP capacity is too large to allocate");
+    }
+
+    const std::size_t columns = static_cast<std::size_t>(capacity) + 1;
+    if (rows > std::numeric_limits<std::size_t>::max() / columns) {
+        throw std::runtime_error("RESOURCE_LIMIT: DP table size overflows address space");
+    }
+    const std::size_t cells = rows * columns;
+    const std::size_t maxCells =
+        (512ULL * 1024ULL * 1024ULL) / sizeof(long long);
+    if (cells > maxCells) {
+        throw std::runtime_error(
+            "RESOURCE_LIMIT: DP table exceeds the 512 MiB allocation limit");
+    }
+}
 
 /*
  * State: dp(i, rem_cap) = maximum value obtainable using a subset of items
@@ -28,7 +50,7 @@ long long top_down_helper(
     const std::vector<Item>& items,
     std::vector<std::vector<long long>>& memo
 ) {
-    if (i == static_cast<int>(items.size()) || rem_cap == 0) {
+    if (i == static_cast<int>(items.size())) {
         return 0;
     }
 
@@ -56,10 +78,11 @@ Result dpTopDown(const Instance& instance) {
     int n = static_cast<int>(instance.items.size());
     const long long W = instance.capacity;
 
-    if (n == 0 || W <= 0) {
+    if (n == 0 || W < 0) {
         return {0.0, {}};
     }
 
+    ensureTableFits(static_cast<std::size_t>(n), W);
     std::vector<std::vector<long long>> memo(
         n, std::vector<long long>(static_cast<std::size_t>(W + 1), -1));
 
@@ -67,7 +90,7 @@ Result dpTopDown(const Instance& instance) {
 
     std::vector<Chosen> selected;
     long long rem_cap = W;
-    for (int i = 0; i < n && rem_cap > 0; ++i) {
+    for (int i = 0; i < n; ++i) {
         if (instance.items[i].weight <= rem_cap) {
             long long exclude_val =
                 (i + 1 < n) ? memo[i + 1][static_cast<std::size_t>(rem_cap)] : 0;
@@ -118,10 +141,11 @@ Result dpBottomUp(const Instance& instance) {
     int n = static_cast<int>(instance.items.size());
     const long long W = instance.capacity;
 
-    if (n == 0 || W <= 0) {
+    if (n == 0 || W < 0) {
         return {0.0, {}};
     }
 
+    ensureTableFits(static_cast<std::size_t>(n) + 1, W);
     std::vector<std::vector<long long>> dp(
         n + 1, std::vector<long long>(static_cast<std::size_t>(W + 1), 0));
 
@@ -143,7 +167,7 @@ Result dpBottomUp(const Instance& instance) {
 
     std::vector<Chosen> selected;
     long long w = W;
-    for (int i = n; i >= 1 && w > 0; --i) {
+    for (int i = n; i >= 1; --i) {
         if (dp[i][static_cast<std::size_t>(w)] !=
             dp[i - 1][static_cast<std::size_t>(w)]) {
             selected.push_back({instance.items[i - 1].id, 1.0});

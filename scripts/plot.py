@@ -90,6 +90,56 @@ def write_summary(
                 ])
 
 
+def quality_gap_series(
+    rows: Iterable[dict[str, str]],
+) -> dict[str, list[tuple[float, float]]]:
+    grouped: dict[tuple[str, str, float], dict[str, float]] = {}
+    for row in rows:
+        if row.get("status", "").strip() != "ok":
+            continue
+        try:
+            n = float(row["n"])
+            value = float(row["value"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        key = (row.get("instance", ""), row.get("run", "1"), n)
+        grouped.setdefault(key, {})[row.get("algo", "")] = value
+
+    gaps: dict[str, dict[float, list[float]]] = defaultdict(
+        lambda: defaultdict(list)
+    )
+    for (_, _, n), values in grouped.items():
+        optimum = values.get("g_ratio")
+        if optimum is None or optimum <= 0:
+            continue
+        for algorithm in ("g_value", "g_weight", "g_ratio"):
+            if algorithm in values:
+                gaps[algorithm][n].append(
+                    (optimum - values[algorithm]) / optimum * 100.0
+                )
+
+    return {
+        algorithm: [
+            (n, fmean(percentages))
+            for n, percentages in sorted(size_gaps.items())
+        ]
+        for algorithm, size_gaps in gaps.items()
+    }
+
+
+def write_quality_gaps(
+    path: Path,
+    series: dict[str, list[tuple[float, float]]],
+) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(["algo", "n", "mean_gap_percent"])
+        for algorithm, points in sorted(series.items()):
+            for n, gap in points:
+                writer.writerow([algorithm, int(n), gap])
+
+
 def plot_series(
     pyplot,
     series: dict[str, list[tuple[float, float]]],
@@ -107,7 +157,15 @@ def plot_series(
     pyplot.ylabel(y_label)
     pyplot.title(title)
     if log_scale:
-        pyplot.yscale("log")
+        has_zero_or_negative = any(
+            value <= 0
+            for points in series.values()
+            for _, value in points
+        )
+        if has_zero_or_negative:
+            pyplot.yscale("symlog", linthresh=0.01)
+        else:
+            pyplot.yscale("log")
     pyplot.grid(alpha=0.25)
     pyplot.legend(fontsize="small")
     pyplot.tight_layout()
@@ -174,6 +232,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     time_series = aggregate(rows, "time_ms")
     memory_series = aggregate(rows, "memory_kb")
+    quality_gaps = quality_gap_series(raw_rows)
     plot_series(
         pyplot,
         time_series,
@@ -227,6 +286,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                 output_dir / f"memory_{group_name}.png",
                 log_scale=True,
             )
+
+    if quality_gaps:
+        write_quality_gaps(output_dir / "quality_gap.csv", quality_gaps)
+        plot_series(
+            pyplot,
+            quality_gaps,
+            "Fractional Knapsack Quality Gap",
+            "Mean gap from ratio optimum (%)",
+            output_dir / "quality_gap.png",
+        )
 
     print(f"Wrote plots and summary to {output_dir}")
     return 0

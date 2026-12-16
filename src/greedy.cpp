@@ -1,6 +1,7 @@
 #include "common.hpp"
 
 #include <algorithm>
+#include <stdexcept>
 #include <vector>
 
 namespace {
@@ -53,14 +54,23 @@ Result fractionalKnapsack(const Instance& instance, Strategy strategy) {
     long double remaining = static_cast<long double>(instance.capacity);
 
     for (const Item& item : items) {
-        if (remaining <= 0.0L) {
-            break;
+        if (item.weight < 0) {
+            throw std::runtime_error(
+                "Fractional knapsack requires nonnegative item weights");
         }
-
-        if (item.weight <= 0) {
+        if (item.weight == 0 && item.value > 0) {
             result.value += static_cast<double>(item.value);
             result.chosen.push_back({item.id, 1.0});
+        }
+    }
+
+    for (const Item& item : items) {
+        if (item.weight == 0) {
             continue;
+        }
+
+        if (remaining <= 0.0L) {
+            break;
         }
 
         if (static_cast<long double>(item.weight) <= remaining) {

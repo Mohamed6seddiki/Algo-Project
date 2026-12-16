@@ -7,7 +7,14 @@ the tested item counts, although its pseudo-polynomial dependence on capacity
 remains a limitation. Fractional greedy methods scale efficiently, and ratio-first
 is the only quality-guaranteed fractional strategy.
 
-The result confirms that theoretical complexity should be interpreted together
-with implementation details and dataset-specific capacity. Future work should
-automatically execute every benchmark instance, add external reference solutions,
-and preserve output of complete selected item identifiers and fractions.
+The revised exhaustive implementations update the incumbent during traversal
+instead of retaining all terminal states, substantially reducing implementation
+overhead. The measured $n=30$ results also demonstrate why timeouts and memory
+limits must be reported explicitly. The executable now outputs selected item
+identifiers and fractions, and DP allocation is guarded against oversized tables.
+
+The measurements cover representative samples rather than every row of the
+1000-instance datasets. Future work should scale the runner to process all
+instances efficiently, compare against supplied or independently generated
+reference solutions, and further investigate branch-and-bound techniques for
+larger exhaustive-search cases.

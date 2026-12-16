@@ -2,18 +2,17 @@
 
 \begin{table}[H]
 \centering
-\caption{Theoretical complexity and implementation data structures}
-\begin{tabular}{p{2.8cm}p{2.8cm}p{2.8cm}p{5cm}}
+\caption{Theoretical complexity and main data structures}
+\begin{tabular}{p{2.6cm}p{2.3cm}p{3.1cm}p{4.9cm}}
 \toprule
-\textbf{Algorithm} & \textbf{Worst time} & \textbf{Auxiliary space}
+\textbf{Algorithm} & \textbf{Worst time} & \textbf{Worst space}
 & \textbf{Main data structures}\\
 \midrule
-Recursive DFS & $O(2^n)$ & $O(n)$ recursion & Recursion stack and selection vector\\
-Iterative DFS & $O(2^n)$ & $O(n)$ branch + $O(2^n)$ terminal states &
-Explicit stack, state copies, selection arrays\\
-BFS & $O(2^n)$ & $O(2^n)$ frontier & FIFO queue and state copies\\
-DP top-down & $O(nW)$ & $O(nW)$ & Recursion stack and memoization table\\
-DP bottom-up & $O(nW)$ & $O(nW)$ & Two/three-dimensional DP table\\
+Recursive DFS & $O(2^n)$ & $O(n)$ & Recursion stack, current/best selection vectors\\
+Iterative DFS & $O(2^n)$ & $O(n^2)$ in this implementation & Work stack; each state stores an $n$-item selection vector\\
+BFS & $O(2^n)$ & $O(n2^n)$ with copied vectors & FIFO queue; implementation stops at estimated 128 MiB frontier limit\\
+DP top-down & $O(nW)$ & $O(nW)$ & Memoization table and recursion stack\\
+DP bottom-up & $O(nW)$ & $O(nW)$ & Two-dimensional tabulation table\\
 Highest value & $O(n\log n)$ & $O(n)$ & Sorted item vector\\
 Lowest weight & $O(n\log n)$ & $O(n)$ & Sorted item vector\\
 Highest ratio & $O(n\log n)$ & $O(n)$ & Sorted item vector\\
@@ -21,13 +20,13 @@ Highest ratio & $O(n\log n)$ & $O(n)$ & Sorted item vector\\
 \end{tabular}
 \end{table}
 
-\subsection*{Exhaustive search}
-Table~\ref{tab:exhaustive} summarizes the repeated small-instance measurements.
-All three exhaustive algorithms agreed on the optimum value for the $n=10$
-instances and the successfully completed $n=20$ instances. BFS was slower and
-hit 30-second or 120-second limits on larger cases. Recursive DFS and iterative
-DFS had approximately the same asymptotic behavior, with implementation overhead
-and memory layout producing small empirical differences.
+\subsection{Exhaustive Search}
+The first three instances at $n=10$ and $n=20$ were measured three times each.
+All three exact algorithms returned the same optimum on every completed instance.
+Table~\ref{tab:exhaustive} gives mean time and process peak working-set memory.
+At $n=30$, the DFS runs exceeded the configured 2-second timeout and BFS reached
+its explicit queue memory limit. These runs are reported as limits, not as measured
+execution times.
 
 \begin{table}[H]
 \centering
@@ -38,12 +37,15 @@ and memory layout producing small empirical differences.
 \textbf{Algorithm} & \textbf{$n$} & \textbf{Mean time (ms)} &
 \textbf{Mean memory (KB)} & \textbf{Status}\\
 \midrule
-dfs\_rec & 10 & 0.222 & 5826 & completed\\
-dfs\_it & 10 & 0.607 & 5833 & completed\\
-bfs & 10 & 0.662 & 5904 & completed\\
-dfs\_rec & 20 & 13341 & 81337 & completed\\
-dfs\_it & 20 & 13754 & 81420 & completed\\
-bfs & 20 & 19213 & 65671 & completed on successful runs\\
+dfs\_rec & 10 & 0.022 & 5791 & completed\\
+dfs\_it & 10 & 0.094 & 5790 & completed\\
+bfs & 10 & 0.114 & 5822 & completed\\
+dfs\_rec & 20 & 26.204 & 5795 & completed\\
+dfs\_it & 20 & 105.958 & 5792 & completed\\
+bfs & 20 & 159.639 & 42522 & completed\\
+dfs\_rec & 30 & -- & -- & timeout (2 s)\\
+dfs\_it & 30 & -- & -- & timeout (2 s)\\
+bfs & 30 & -- & -- & resource limit (128 MiB)\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -51,13 +53,14 @@ bfs & 20 & 19213 & 65671 & completed on successful runs\\
 \begin{figure}[H]
 \centering
 \includegraphics[width=.82\textwidth]{time_exhaustive.png}
-\caption{Mean execution time of exhaustive-search implementations}
+\caption{Mean execution time of exhaustive-search implementations; limited runs are omitted}
 \end{figure}
 
-\subsection*{Dynamic programming}
-Table~\ref{tab:dp} compares both dynamic-programming implementations.
-Bottom-up tabulation was faster and more predictable across the tested instances;
-top-down memoization also produced the same optimum values.
+\subsection{Dynamic Programming}
+Table~\ref{tab:dp} reports the same three representative instances per size and
+three repetitions. Both methods return identical exact values. Top-down is faster
+at $n=10$, while bottom-up is faster at $n=20$ and $n=30$; neither is uniformly
+faster on every measured size.
 
 \begin{table}[H]
 \centering
@@ -65,16 +68,12 @@ top-down memoization also produced the same optimum values.
 \label{tab:dp}
 \begin{tabular}{lrrrr}
 \toprule
-\textbf{$n$} & \textbf{dp\_td time (ms)} &
-\textbf{dp\_bu time (ms)} & \textbf{dp\_td memory (KB)} &
-\textbf{dp\_bu memory (KB)}\\
+\textbf{$n$} & \textbf{dp\_td time (ms)} & \textbf{dp\_bu time (ms)} &
+\textbf{dp\_td memory (KB)} & \textbf{dp\_bu memory (KB)}\\
 \midrule
-10 & 0.000 & 0.223 & 5976 & 5996\\
-20 & 1.107 & 0.916 & 6575 & 6612\\
-50 & 9.660 & 4.753 & 9640 & 9717\\
-100 & 54.442 & 23.096 & 29948 & 30183\\
-250 & 258.979 & 103.233 & 125531 & 125999\\
-400 & 592.914 & 224.807 & 280095 & 280778\\
+10 & 0.166 & 0.275 & 5984 & 6004\\
+20 & 1.355 & 1.073 & 6589 & 6631\\
+30 & 4.790 & 2.750 & 7851 & 7914\\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -82,7 +81,7 @@ top-down memoization also produced the same optimum values.
 \begin{figure}[H]
 \centering
 \includegraphics[width=.82\textwidth]{time_dynamic_programming.png}
-\caption{Recursive top-down and iterative bottom-up dynamic programming}
+\caption{Top-down and bottom-up dynamic-programming execution time}
 \end{figure}
 
 \begin{figure}[H]
@@ -97,16 +96,38 @@ top-down memoization also produced the same optimum values.
 \caption{Peak memory of the two dynamic-programming implementations}
 \end{figure}
 
-\subsection*{Fractional knapsack}
-The three greedy strategies were tested through $n=10000$. Their run time remained
-small relative to exhaustive search and dynamic programming. For an individual
-instance, the ratios are not guaranteed to equal the value or weight strategies.
-The ratio strategy is the only one guaranteed to maximize fractional value.
+\subsection{Fractional Knapsack}
+The three strategies were evaluated on the same representative instances. The
+ratio strategy provides the optimal fractional value and is the reference for
+the quality gap. The gap is calculated per instance as
+$100(V_{\mathrm{ratio}}-V_{\mathrm{strategy}})/V_{\mathrm{ratio}}$ and then
+averaged across instances and repeated runs.
+
+\begin{table}[H]
+\centering
+\caption{Mean fractional-knapsack quality gap from ratio-first (\%)}
+\label{tab:qualitygap}
+\begin{tabular}{lrrr}
+\toprule
+\textbf{Strategy} & \textbf{$n=10$} & \textbf{$n=20$} & \textbf{$n=30$}\\
+\midrule
+Highest value & 3.105 & 17.612 & 11.655\\
+Lowest weight & 14.403 & 7.928 & 15.459\\
+Highest ratio & 0.000 & 0.000 & 0.000\\
+\bottomrule
+\end{tabular}
+\end{table}
 
 \begin{figure}[H]
 \centering
 \includegraphics[width=.82\textwidth]{time_greedy.png}
 \caption{Execution time of the three fractional-knapsack strategies}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=.82\textwidth]{quality_gap.png}
+\caption{Mean solution-quality gap from the ratio-first fractional optimum}
 \end{figure}
 
 \begin{table}[H]
@@ -125,8 +146,7 @@ KB000003 & 4308.020 & 4063.693 & 4342.453 & 3946\\
 \end{tabular}
 \end{table}
 
-Table~\ref{tab:greedyvalues} shows that the strategies do not always obtain the
-same value. The ratio strategy produced the largest total value in all three
-examples. It can exceed the 0/1 optimum for fractional instances because fractional
-parts are allowed; therefore, values in the last two columns must not be interpreted
-as two implementations of the same problem variant.
+The fractional values can exceed the 0/1 values because the fractional problem
+allows taking part of an item; the two columns are not solutions to the same
+variant. The ratio-first strategy has zero gap by definition and is optimal for
+the fractional variant.

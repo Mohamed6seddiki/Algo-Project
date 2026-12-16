@@ -2,132 +2,137 @@
 
 \subsection{Exhaustive Search Comparison}
 
-\paragraph{Do the three algorithms always return the same optimum?}
-For every small instance whose three implementations completed, recursive DFS,
-iterative DFS, and BFS returned the same optimum value. The C++ implementations
-enumerate the same include/exclude decisions and differ only in traversal order.
-BFS timed out on some n=20 runs, so it does not provide a successful result for
-those runs rather than a different solution.
+\paragraph{Do the three algorithms always return the same optimal value?}
+For all completed representative instances at $n=10$ and $n=20$, recursive DFS,
+iterative DFS, and BFS returned the same 0/1 optimum. They enumerate the same
+include/exclude choices; their traversal order does not change the feasible
+solution set. At $n=30$, the DFS runs timed out and BFS reached its safe queue
+limit, so no optimum comparison is claimed for those incomplete runs.
 
 \paragraph{Do recursive and iterative DFS have different theoretical complexities?
-Why can empirical times differ?}
-No. Recursive DFS and iterative DFS both visit the same worst-case $O(2^n)$
-decision tree and both have worst-case exponential time. Recursive DFS uses the
-native call stack and iterative DFS uses copied heap states. Function-call overhead,
-copying selection arrays, stack reallocations, and memory layout explain why the
-implementation times differ even though asymptotic complexity is identical.
+Why might their empirical times differ?}
+No. Both visit up to $2^n$ decision states, so both have worst-case time $O(2^n)$.
+Their data structures differ: recursive DFS mutates one selection vector and
+uses the native call stack, while iterative DFS copies selection vectors into
+explicit stack states. The latter copying and allocation costs explain the
+measured difference at $n=20$: 26.204 ms recursive versus 105.958 ms iterative.
+The gap is an implementation effect, not an asymptotic-complexity difference.
 
 \paragraph{What are the differences between DFS and BFS in memory?}
-DFS follows one branch and needs storage for the recursion or explicit work stack.
-BFS stores all states of the current level and can retain approximately $O(2^k)$
-states at level $k$. The implementation therefore makes BFS the higher-memory
-risk. This agrees with the successful $n=20$ measurements: DFS used approximately
-81 MB peak process memory, while BFS used approximately 65 MB in successful runs;
-process memory is not a direct DFS/BFS state-size measurement because it includes
-the executable and C++ runtime.
+DFS keeps a single active path and a small set of sibling states. BFS stores the
+current frontier, so its queue can grow exponentially. At $n=20$, measured peak
+working-set memory was 5,795 KB for recursive DFS, 5,792 KB for iterative DFS,
+and 42,522 KB for BFS. At $n=30$, BFS hit its 128 MiB estimated queue-state cap.
+These process measurements include executable/runtime overhead as well as
+algorithm storage.
 
-\paragraph{How does the number of items affect execution time?}
-At $n=10$, the exhaustive mean times were below 1 ms. At $n=20$, the average
-recursive DFS time was 13.341 s, iterative DFS was 13.754 s, and successful BFS
-runs were 19.213 s. This rapid growth is consistent with $O(2^n)$ and explains
-why increasing $n$ by only ten items changes practical feasibility substantially.
+\paragraph{How does the number of items affect their execution times?}
+The mean DFS times rose from below 0.12 ms at $n=10$ to 26.204 ms for recursive
+DFS, 105.958 ms for iterative DFS, and 159.639 ms for BFS at $n=20$. At $n=30$,
+both DFS variants exceeded the 2-second experimental timeout. This rapid growth
+matches the exponential decision-tree bound.
 
-\paragraph{At what problem size do exhaustive methods become impractical?}
-In this environment, $n=20$ was already expensive and BFS reported timeouts.
-Therefore, the experiments establish $n=20$ as a practical upper boundary for BFS
-in the tested timeout and $n=30$ or higher as unsuitable for repeated exhaustive
-benchmarking without substantially more time or a pruned/enhanced search.
+\paragraph{At what size do exhaustive approaches become impractical?}
+Under the configured 2-second limit and this machine, $n=30$ was not completed
+by either DFS implementation, and BFS stopped at its memory guard. Thus these
+experiments place the practical limit between $n=20$ and $n=30$ for this
+implementation and configuration. It is not a universal threshold: hardware,
+instance weights, timeout, and pruning all affect it.
 
 \subsection{Dynamic Programming Comparison}
 
-\paragraph{Do both implementations always return the same optimal value?}
-The measured instances completed by both implementations returned the same values.
-Both implement the same recurrence and only differ in evaluation order. A mismatch
-would indicate an implementation or reconstruction bug rather than a theoretical
-difference.
+\paragraph{Do both implementations always return the same optimum?}
+They returned the same exact value on all compared completed instances. They
+implement the same recurrence, so the different evaluation order should not
+change the optimum. The five exact implementations also agreed on the shared
+completed $n=10$ and $n=20$ samples.
 
 \paragraph{What are the advantages and limitations of memoization and tabulation?}
-Memoization evaluates only states reached from the initial state and can reduce
-work for sparse/reachable subproblems. It uses recursion and may also encounter
-stack depth or recursive-call overhead. Tabulation explicitly traverses every
-state from the initial base cases, has predictable memory traversal, and avoids
-recursive function calls. Its limitation is that it may compute states not needed
-to solve the initial instance.
+Memoization computes states reached from the initial subproblem and may avoid
+unneeded states. It has recursive-call overhead and a call stack. Tabulation
+evaluates the table in a predictable order, avoids recursion, and usually has
+better locality, but visits the full table even when some states are not needed.
+Both store up to $n(W+1)$ values.
 
 \paragraph{Is one implementation consistently faster?}
-Bottom-up was faster for every displayed repeated measurement at $n\ge20$. For
-example, at $n=100$ it required 23.096 ms versus 54.442 ms for top-down; at
-$n=400$ it required 224.807 ms versus 592.914 ms. The observed gap is consistent
-with recursive overhead and less efficient memoized state access.
+No. Top-down was faster at $n=10$ (0.166 ms versus 0.275 ms); bottom-up was faster
+at $n=20$ (1.073 ms versus 1.355 ms) and $n=30$ (2.750 ms versus 4.790 ms).
+The small-instance result can be affected by memoization visiting fewer states;
+at larger tested sizes, recursion and memo lookup overhead outweighed that
+advantage.
 
 \paragraph{How does capacity affect time and memory?}
-Both methods depend on $nW$. The DP tables grow as the number of reachable
-capacity values grows. The $n=400$ measurements used 280 MB-scale process working
-sets, reflecting the large 401-by-capacity tables and runtime costs. Capacity
-therefore affects both time and memory even if $n$ is unchanged.
+The DP state space is proportional to $nW$. In the selected samples, capacity
+increased from 2,382 at $n=10$ to 8,362 at $n=30$, while bottom-up mean time
+increased from 0.275 ms to 2.750 ms and process peak memory from 6,004 KB to
+7,914 KB. The implementation refuses estimated DP tables larger than 512 MiB;
+for example, the $n=650$ test was reported as \texttt{resource\_limit} instead of
+allocating an unsafe table.
 
-\paragraph{Why can DP solve larger instances?}
-Exhaustive search can examine two choices per item, whereas DP merges repeated
-states $\mathrm{dp}(i,r)$. It reduces the number of distinct subproblems to at
-most $n(W+1)$ and can solve item-counts far beyond the exponential boundary.
+\paragraph{Why can DP solve larger item counts than exhaustive search?}
+Exhaustive search may visit $2^n$ subsets. DP merges identical subproblems and
+has at most $n(W+1)$ states. For the measured $n=30$ instance, both DP versions
+completed in milliseconds even though the exhaustive methods did not finish in
+the 2-second limit.
 
-\paragraph{Does DP remain efficient for very large capacity?}
-No. It remains pseudo-polynomial. If $W$ has a very large integer value, a
-table of $n(W+1)$ entries can consume excessive time and memory even for moderate
-$n$. Item-scaling or alternative capacity-bounded approaches would be needed.
+\paragraph{Does DP always perform efficiently for very large capacity?}
+No. $O(nW)$ is pseudo-polynomial, not polynomial in the number of bits needed to
+write $W$. Large capacities cause large tables and may exceed the explicit
+512 MiB allocation guard.
 
 \subsection{Exhaustive Search versus Dynamic Programming}
-For the common small instances, both methods returned the same exact optimum.
-Exhaustive search has $O(2^n)$ time and exponential state risk; DP has $O(nW)$
-time and $O(nW)$ space. The measurements confirm this distinction: DP solved
-$n=400$ in roughly 0.225 s bottom-up and exhaustive search was already impractical
-at $n=20$. This is consistent with theoretical exponential versus pseudo-polynomial
-growth. For correctness, exact 0/1 values were cross-checked among completed exact
-implementations.
+On shared completed $n=10$ and $n=20$ instances, all exact approaches returned
+the same optimum. At $n=20$, even the slower exhaustive BFS averaged 159.639 ms,
+while both DPs averaged under 1.4 ms. At $n=30$, DP completed while exhaustive
+search hit its time or memory limit. This evidence is consistent with the
+theoretical contrast between $O(2^n)$ and $O(nW)$. The $n=30$ cases do not establish
+exact-value agreement against exhaustive search because no exhaustive result
+completed.
 
 \subsection{Fractional Knapsack Strategies}
 
 \paragraph{Do the three strategies always produce the same solution?}
-No. They use different sort orders and can select different items or fractions.
-Table~\ref{tab:greedyvalues} gives three instances with different values.
+No. Their item order differs, and the sample value table shows different total
+values. Returned solutions also include item fractions, not only item counts.
 
-\paragraph{Which strategy produces the highest total value?}
-In the representative instances, highest ratio produces the largest value:
-3502.038 for KB000001, 3613.799 for KB000002, and 4342.453 for KB000003.
-By exchange arguments, ratio ordering is the guaranteed optimal strategy for
-fractional knapsack.
+\paragraph{Which strategy produces the highest value?}
+Highest value-to-weight ratio is optimal for the fractional variant. In the
+representative examples it returned 3502.038, 3613.799, and 4342.453. Its mean
+quality gap is zero by definition. Relative to this optimum, highest-value-first
+had mean gaps of 3.105\%, 17.612\%, and 11.655\% for $n=10,20,30$; lowest-weight-
+first had gaps of 14.403\%, 7.928\%, and 15.459\%.
 
-\paragraph{Does highest-value-first guarantee optimal fractional knapsack?}
-No. A low-weight, moderate-value item can provide more value per capacity unit
-than a very valuable heavy item. Using ratio rather than total value allows the
-highest marginal gain to fill the remaining capacity.
+\paragraph{Does highest-value-first guarantee an optimal solution?}
+No. Total value does not measure value gained per unit of capacity. A high-value
+but heavy item may be a worse use of capacity than a lower-value item with a
+higher value-to-weight ratio.
 
-\paragraph{Does lowest-weight-first guarantee optimal fractional knapsack?}
-No. A very light item can have little value, while a slightly heavier item can
-provide much more value for each unit of capacity. A light but low-profit item
-can waste capacity and produce a suboptimal solution.
+\paragraph{Does lowest-weight-first guarantee an optimal solution?}
+No. Choosing light items first does not account for their profit. Several low-
+value items may occupy capacity that could have provided more value through
+another item or its fraction.
 
 \paragraph{Why does ratio-first guarantee optimality?}
-Fractional knapsack is exchange-optimal because any unit of capacity can be filled
-by the available item with the highest value gain per unit weight. If item $a$
-occurs before item $b$ but $v_a/w_a<v_b/w_b$, exchanging one capacity unit from
-$a$ to $b$ improves or preserves the objective. Greedy ratio order therefore leaves
-no beneficial exchange, proving optimality.
+If a chosen item has a lower value-per-weight ratio than an unchosen item, shifting
+capacity from the former to the latter increases or preserves total value. Sorting
+by decreasing ratio removes such improving exchanges, and a fractional final item
+fills the remaining capacity exactly. This exchange argument proves optimality.
 
-\paragraph{Do the strategies have the same theoretical time complexity?}
-Yes. The search/fill phase is $O(n)$ after sorting, and sorting is
-$O(n\log n)$ for each strategy. The difference is the comparator, not asymptotic
-complexity.
+\paragraph{Do the three greedy strategies have the same theoretical time complexity?}
+Yes. Each sorts $n$ items in $O(n\log n)$ and then scans them once in $O(n)$;
+sorting dominates all three.
 
-\paragraph{Is there a significant empirical execution-time difference?}
-No significant, consistent difference was observed. Times were usually below
-1 ms and reached only 1.493 ms for ratio, 1.331 ms for value, and 1.331 ms for
-weight at n=10000. These measurements are close to timer granularity and process
-startup overhead, so they should not be interpreted as a stable implementation
-ranking.
+\paragraph{Is there a significant empirical time difference?}
+No stable ranking is supported. At the tested sizes the mean greedy times were
+approximately 0.002--0.005 ms after calibrated repeated timing. Differences of
+microseconds are small relative to process and measurement overhead and do not
+imply a meaningful asymptotic advantage.
 
-\subsection{Data and Reference-Solution Limitation}
-The supplied CSV files contain instance metadata, weights, and profits, but no
-external reference-optimum column or separate optimum file. Correctness was
-therefore established by exact cross-implementation agreement on completed
-instances. This is explicitly reported rather than inventing reference values.
+\subsection{Scope and Reference-Solution Limitation}
+These updated measurements use three representative instances per size for
+$n=10,20,30$ and three repeated runs, except exhaustive $n=30$, which uses one
+representative instance because DFS times out and BFS reaches its queue limit.
+They do not represent all 1000 instances in each dataset. The supplied CSVs
+contain instance metadata and items but no external reference-optimum column or
+file. Correctness is therefore supported by agreement among exact implementations
+on completed shared samples; no external reference values are claimed.

@@ -19,17 +19,19 @@ ALGORITHMS = (
     "g_ratio",
 )
 
-OUTPUT_COLUMNS = (
+EXECUTABLE_COLUMNS = (
     "algo",
     "instance",
     "n",
     "W",
     "value",
     "items",
+    "selected_items",
     "time_ms",
     "memory_kb",
     "status",
 )
+OUTPUT_COLUMNS = EXECUTABLE_COLUMNS + ("run",)
 
 
 def project_root() -> Path:
@@ -61,15 +63,24 @@ def parse_folder_size(folder_name: str) -> int | None:
         return None
 
 
-def read_instance_ids(path: Path, replicates: int) -> list[str]:
+def read_instances(path: Path, replicates: int) -> list[tuple[str, str, str]]:
     with path.open("r", newline="", encoding="utf-8-sig") as handle:
         reader = csv.DictReader(handle)
-        if "instance_id" not in (reader.fieldnames or []):
-            raise ValueError(f"Missing instance_id column in {path}")
-        ids = [row["instance_id"].strip() for row in reader if row.get("instance_id", "").strip()]
+        required = {"instance_id", "n", "capacity"}
+        if not required.issubset(reader.fieldnames or []):
+            raise ValueError(f"Missing required instance columns in {path}")
+        instances = [
+            (
+                row["instance_id"].strip(),
+                row["n"].strip(),
+                row["capacity"].strip(),
+            )
+            for row in reader
+            if row.get("instance_id", "").strip()
+        ]
     if replicates > 0:
-        return ids[:replicates]
-    return ids
+        return instances[:replicates]
+    return instances
 
 
 def parse_result_line(output: str) -> dict[str, str] | None:
@@ -80,9 +91,9 @@ def parse_result_line(output: str) -> dict[str, str] | None:
         values = next(csv.reader([line]))
     except csv.Error:
         return None
-    if len(values) != len(OUTPUT_COLUMNS):
+    if len(values) != len(EXECUTABLE_COLUMNS):
         return None
-    return dict(zip(OUTPUT_COLUMNS, values))
+    return dict(zip(EXECUTABLE_COLUMNS, values))
 
 
 def run_benchmarks(
@@ -96,7 +107,9 @@ def run_benchmarks(
     rows: list[dict[str, str]] = []
     for run_number in range(1, runs + 1):
         for instances_path in instance_files:
-            for instance_id in read_instance_ids(instances_path, replicates):
+            for instance_id, item_count, capacity in read_instances(
+                instances_path, replicates
+            ):
                 for algorithm in algorithms:
                     command = [
                         str(executable),
@@ -121,26 +134,35 @@ def run_benchmarks(
                                 "W": "",
                                 "value": "",
                                 "items": "",
+                                "selected_items": "",
                                 "time_ms": "",
                                 "memory_kb": "",
                                 "status": "error",
                             }
+                        row["instance"] = row["instance"] or instance_id
+                        row["n"] = row["n"] or item_count
+                        row["W"] = row["W"] or capacity
+                        row["run"] = str(run_number)
                         rows.append(row)
                         if completed.returncode != 0:
                             message = completed.stderr.strip()
                             if message:
                                 print(message, file=sys.stderr)
+                                if "RESOURCE_LIMIT:" in message:
+                                    row["status"] = "resource_limit"
                     except subprocess.TimeoutExpired:
                         rows.append({
                             "algo": algorithm,
                             "instance": instance_id,
-                            "n": "",
-                            "W": "",
+                            "n": item_count,
+                            "W": capacity,
                             "value": "",
                             "items": "",
+                            "selected_items": "",
                             "time_ms": "",
                             "memory_kb": "",
                             "status": "timeout",
+                            "run": str(run_number),
                         })
                     except OSError as error:
                         print(f"Could not run {executable}: {error}", file=sys.stderr)

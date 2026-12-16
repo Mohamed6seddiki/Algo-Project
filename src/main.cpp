@@ -6,6 +6,7 @@
 #include <iomanip>
 #include <iostream>
 #include <limits>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 #include <unordered_map>
@@ -141,10 +142,22 @@ std::string csvField(const std::string& field) {
 
 void printFailureRow(const std::string& algo) {
     std::cout << csvField(algo);
-    for (int field = 1; field < 8; ++field) {
+    for (int field = 1; field < 9; ++field) {
         std::cout << ',';
     }
     std::cout << ",error\n";
+}
+
+std::string selectedItemsField(const Result& result) {
+    std::ostringstream field;
+    field << std::setprecision(15);
+    for (std::size_t i = 0; i < result.chosen.size(); ++i) {
+        if (i != 0) {
+            field << ';';
+        }
+        field << result.chosen[i].id << ':' << result.chosen[i].fraction;
+    }
+    return field.str();
 }
 
 long long peakMemoryKb() {
@@ -322,26 +335,27 @@ int main(int argc, char* argv[]) {
     try {
         const Instance instance = readInstance(argv[2], argv[3]);
         const auto start = std::chrono::steady_clock::now();
-        const Result result = selectedAlgorithm->second(instance);
-        const auto finish = std::chrono::steady_clock::now();
-        const double timeMs =
+        Result result = selectedAlgorithm->second(instance);
+        std::size_t repetitions = 1;
+        auto finish = std::chrono::steady_clock::now();
+        double elapsedMs =
             std::chrono::duration<double, std::milli>(finish - start).count();
+        while (elapsedMs < 20.0 && repetitions < 1000) {
+            result = selectedAlgorithm->second(instance);
+            ++repetitions;
+            finish = std::chrono::steady_clock::now();
+            elapsedMs =
+                std::chrono::duration<double, std::milli>(finish - start).count();
+        }
+        const double timeMs = elapsedMs / static_cast<double>(repetitions);
         const long long memoryKb = peakMemoryKb();
 
         std::cout << csvField(algo) << ',' << csvField(instance.name) << ','
                   << instance.items.size() << ',' << instance.capacity << ','
                   << std::setprecision(15) << result.value << ','
-                  << result.chosen.size() << ',' << timeMs << ',' << memoryKb
-                  << ",ok\n";
-        std::cerr << "solution:";
-        for (std::size_t i = 0; i < result.chosen.size(); ++i) {
-            if (i != 0) {
-                std::cerr << ',';
-            }
-            std::cerr << result.chosen[i].id << ':'
-                      << std::setprecision(15) << result.chosen[i].fraction;
-        }
-        std::cerr << '\n';
+                  << result.chosen.size() << ','
+                  << csvField(selectedItemsField(result)) << ','
+                  << timeMs << ',' << memoryKb << ",ok\n";
     } catch (const std::exception& error) {
         std::cerr << error.what() << '\n';
         printFailureRow(algo);
