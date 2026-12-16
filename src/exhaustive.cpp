@@ -1,289 +1,183 @@
-//
-// Created by ilyes on 12/14/2026.
-//
+#include "common.hpp"
 
-#include "exhaustive.h"
+#include <algorithm>
+#include <cstddef>
+#include <deque>
+#include <stdexcept>
+#include <utility>
+#include <vector>
 
-#include <cstdlib>
-#include <cmath>
+namespace {
 
-bool error=false;
+struct State {
+    std::size_t next;
+    long long value;
+    long long weight;
+    std::vector<unsigned char> selected;
+};
 
-void initSet(set* s, const int size) {
-    s->A = new int[size];
-    for (int i = 0; i < size; i++) {
-        s->A[i] = 0;
-    }
-    s->size = size;
-    s->value = 0;
-    s->weight = 0;
-    s->next = 0;
-}
-
-void initStack(stack* st) {
-    st->possibilities = 0;
-    st->S = nullptr;
-}
-
-bool push(stack* st, const set s) {
-    set copy;
-    copy.value = s.value;
-    copy.weight = s.weight;
-    copy.size = s.size;
-    copy.next = s.next;
-    copy.A = new int[copy.size];
-    for (int i = 0; i < copy.size; i++) {
-        copy.A[i] = s.A[i];
-    }
-    set* grown = (set*)realloc(st->S, sizeof(set) * (st->possibilities + 1));   // also works when S == nullptr
-    if (grown == nullptr) {
-        delete[] copy.A;
-        return false;
-    }
-    st->S = grown;
-    st->S[st->possibilities] = copy;
-    st->possibilities++;
-    return true;
-}
-
-bool pop(stack* st, set* out) {
-    if (st->possibilities == 0) {
-        return false;
-    }
-    st->possibilities--;
-    *out = st->S[st->possibilities];   // the caller now owns out.A
-    return true;
-}
-
-void initQueue(queue* q) {
-    q->Q = nullptr;
-    q->head = 0;
-    q->tail = 0;
-}
-
-bool enqueue(queue* q, const set s) {
-    set copy;
-    copy.value = s.value;
-    copy.weight = s.weight;
-    copy.size = s.size;
-    copy.next = s.next;
-    copy.A = new int[copy.size];
-    for (int i = 0; i < copy.size; i++) {
-        copy.A[i] = s.A[i];
-    }
-    set* grown = (set*)realloc(q->Q, sizeof(set) * (q->tail + 1));   // also works when Q == nullptr
-    if (grown == nullptr) {
-        delete[] copy.A;
-        return false;
-    }
-    q->Q = grown;
-    q->Q[q->tail] = copy;
-    q->tail++;
-    return true;
-}
-
-bool dequeue(queue* q, set* out) {
-    if (q->head == q->tail) {
-        return false;
-    }
-    *out = q->Q[q->head];              // the caller now owns out.A
-    q->head++;
-    return true;
-}
-
-void recursive_dfs_build_possibilities(const int weights[], const int values[], const int k, set s, stack* st) {
-    const int i = s.next;
-    if (i < s.size && s.weight < k) {
-        if (s.weight + weights[i] <= k) {
-            s.value += values[i];
-            s.weight += weights[i];
-            s.A[i] = 1;
-            s.next = i + 1;
-            recursive_dfs_build_possibilities(weights, values, k, s, st);
-            s.value -= values[i];
-            s.weight -= weights[i];
-            s.A[i] = 0;
-        }
-        s.next = i + 1;
-        recursive_dfs_build_possibilities(weights, values, k, s, st);
-    } else {
-        if (!push(st, s)) {
-            error = true; // no solution was stored (e.g. out of memory)
-        }
-    }
-}
-
-set recursive_dfs_Knapsack(const int weights[], const int values[], const int k, const int size) {
-    error = false;
-    set s;
-    initSet(&s, size);
-    stack st;
-    initStack(&st);
-    recursive_dfs_build_possibilities(weights, values, k, s, &st);
-
-    if (!error) {
-        const set max = getMax(st);
-        for (int j = 0; j < st.possibilities; j++) {
-            if (st.S[j].A != max.A) {
-                delete[] st.S[j].A;
-            }
-        }
-        free(st.S);
-        delete[] s.A;
-        return max;
-    } else {
-        free(st.S);
-        delete[] s.A;
-        set failed;                 // a set cannot be NULL, so signal failure with A == nullptr
-        failed.A = nullptr;
-        failed.size = 0;
-        failed.value = -1;
-        failed.weight = 0;
-        failed.next = 0;
-        return failed;
-    }
-}
-
-void iterative_dfs_build_possibilities(const int weights[], const int values[], const int k, const set s, stack* st) {
-    // Same order as the recursive version: "skip" is pushed first, so "take" is popped first.
-    stack work;
-    initStack(&work);
-    if (!push(&work, s)) {
-        error = true;
+void updateBest(
+    const Instance& instance,
+    long long value,
+    const std::vector<unsigned char>& selected,
+    Result& best) {
+    if (static_cast<double>(value) <= best.value) {
         return;
     }
 
-    set cur;
-    while (pop(&work, &cur)) {
-        const int i = cur.next;
-        if (i < cur.size && cur.weight < k) {
-            cur.next = i + 1;
-            if (!push(&work, cur)) {          // "skip" child
-                error = true;
-            }
-            if (cur.weight + weights[i] <= k) {
-                cur.value += values[i];
-                cur.weight += weights[i];
-                cur.A[i] = 1;
-                if (!push(&work, cur)) {      // "take" child
-                    error = true;
-                }
-            }
-        } else {
-            if (!push(st, cur)) {             // leaf: store a copy in the results
-                error = true;
-            }
+    best.value = static_cast<double>(value);
+    best.chosen.clear();
+    for (std::size_t i = 0; i < selected.size(); ++i) {
+        if (selected[i] != 0) {
+            best.chosen.push_back({instance.items[i].id, 1.0});
         }
-        delete[] cur.A;                       // push copied cur.A, so release the popped array
-    }
-    free(work.S);
-}
-
-set iterative_dfs_Knapsack(const int weights[], const int values[], const int k, const int size) {
-    error = false;
-    set s;
-    initSet(&s, size);
-    stack st;
-    initStack(&st);
-    iterative_dfs_build_possibilities(weights, values, k, s, &st);
-
-    if (!error) {
-        const set max = getMax(st);
-        for (int j = 0; j < st.possibilities; j++) {
-            if (st.S[j].A != max.A) {
-                delete[] st.S[j].A;
-            }
-        }
-        free(st.S);
-        delete[] s.A;
-        return max;
-    } else {
-        free(st.S);
-        delete[] s.A;
-        set failed;                 // a set cannot be NULL, so signal failure with A == nullptr
-        failed.A = nullptr;
-        failed.size = 0;
-        failed.value = -1;
-        failed.weight = 0;
-        failed.next = 0;
-        return failed;
     }
 }
 
-void iterative_bfs_build_possibilities(const int weights[], const int values[], const int k, const set s, stack* st) {
-    // Level by level: every node of depth d is expanded before any node of depth d + 1.
-    queue q;
-    initQueue(&q);
-    if (!enqueue(&q, s)) {
-        error = true;
-        free(q.Q);
+bool canInclude(const Instance& instance, const State& state) {
+    const Item& item = instance.items[state.next];
+    return item.value > 0 &&
+           item.weight >= 0 &&
+           state.weight <= instance.capacity &&
+           item.weight <= instance.capacity - state.weight;
+}
+
+void searchRecursive(
+    const Instance& instance,
+    std::size_t next,
+    long long weight,
+    long long value,
+    std::vector<unsigned char>& selected,
+    Result& best) {
+    updateBest(instance, value, selected, best);
+    if (next == instance.items.size()) {
         return;
     }
 
-    set cur;
-    while (dequeue(&q, &cur)) {
-        const int i = cur.next;
-        if (i < cur.size && cur.weight < k) {
-            cur.next = i + 1;
-            if (!enqueue(&q, cur)) {          // "skip" child
-                error = true;
-            }
-            if (cur.weight + weights[i] <= k) {
-                cur.value += values[i];
-                cur.weight += weights[i];
-                cur.A[i] = 1;
-                if (!enqueue(&q, cur)) {      // "take" child
-                    error = true;
-                }
-            }
-        } else {
-            if (!push(st, cur)) {             // leaf: store a copy in the results
-                error = true;
-            }
-        }
-        delete[] cur.A;                       // enqueue copied cur.A, so release the dequeued array
+    searchRecursive(instance, next + 1, weight, value, selected, best);
+
+    const Item& item = instance.items[next];
+    if (item.weight < 0) {
+        throw std::runtime_error("Exhaustive search requires nonnegative item weights");
     }
-    free(q.Q);
-}
-
-set iterative_bfs_Knapsack(const int weights[], const int values[], const int k, const int size) {
-    error = false;
-    set s;
-    initSet(&s, size);
-    stack st;
-    initStack(&st);
-    iterative_bfs_build_possibilities(weights, values, k, s, &st);
-
-    if (!error) {
-        const set max = getMax(st);
-        for (int j = 0; j < st.possibilities; j++) {
-            if (st.S[j].A != max.A) {
-                delete[] st.S[j].A;
-            }
-        }
-        free(st.S);
-        delete[] s.A;
-        return max;
-    } else {
-        free(st.S);
-        delete[] s.A;
-        set failed;                 // a set cannot be NULL, so signal failure with A == nullptr
-        failed.A = nullptr;
-        failed.size = 0;
-        failed.value = -1;
-        failed.weight = 0;
-        failed.next = 0;
-        return failed;
+    if (item.value > 0 &&
+        weight <= instance.capacity &&
+        item.weight <= instance.capacity - weight) {
+        selected[next] = 1;
+        searchRecursive(
+            instance, next + 1, weight + item.weight,
+            value + item.value, selected, best);
+        selected[next] = 0;
     }
 }
 
-set getMax(const stack st) {
-    int max = 0;
-    const int size = st.possibilities;
-    for (int i = 1; i < size; i++) {
-        if (st.S[i].value > st.S[max].value) {
-            max = i;
+Result searchWithStack(const Instance& instance) {
+    Result best{0.0, {}};
+    std::vector<State> work;
+    work.push_back({
+        0,
+        0,
+        0,
+        std::vector<unsigned char>(instance.items.size(), 0)
+    });
+
+    while (!work.empty()) {
+        State current = std::move(work.back());
+        work.pop_back();
+        updateBest(instance, current.value, current.selected, best);
+        if (current.next == instance.items.size()) {
+            continue;
+        }
+
+        const Item& item = instance.items[current.next];
+        if (item.weight < 0) {
+            throw std::runtime_error("Exhaustive search requires nonnegative item weights");
+        }
+
+        State excluded = current;
+        ++excluded.next;
+        work.push_back(std::move(excluded));
+
+        if (canInclude(instance, current)) {
+            current.selected[current.next] = 1;
+            current.value += item.value;
+            current.weight += item.weight;
+            ++current.next;
+            work.push_back(std::move(current));
         }
     }
-    return st.S[max];
+
+    return best;
+}
+
+Result searchWithQueue(const Instance& instance) {
+    Result best{0.0, {}};
+    std::deque<State> work;
+    const State initial{
+        0,
+        0,
+        0,
+        std::vector<unsigned char>(instance.items.size(), 0)
+    };
+
+    const std::size_t stateBytes =
+        sizeof(State) + instance.items.size() + 32;
+    const std::size_t memoryLimitBytes = 128ULL * 1024ULL * 1024ULL;
+    const std::size_t maxQueuedStates = std::max<std::size_t>(
+        1,
+        std::min<std::size_t>(1000000, memoryLimitBytes / stateBytes));
+
+    work.push_back(initial);
+    while (!work.empty()) {
+        State current = std::move(work.front());
+        work.pop_front();
+        updateBest(instance, current.value, current.selected, best);
+        if (current.next == instance.items.size()) {
+            continue;
+        }
+
+        const Item& item = instance.items[current.next];
+        if (item.weight < 0) {
+            throw std::runtime_error("Exhaustive search requires nonnegative item weights");
+        }
+
+        if (work.size() >= maxQueuedStates) {
+            throw std::runtime_error(
+                "RESOURCE_LIMIT: BFS frontier reached its safe memory limit");
+        }
+        State excluded = current;
+        ++excluded.next;
+        work.push_back(std::move(excluded));
+
+        if (canInclude(instance, current)) {
+            if (work.size() >= maxQueuedStates) {
+                throw std::runtime_error(
+                    "RESOURCE_LIMIT: BFS frontier reached its safe memory limit");
+            }
+            current.selected[current.next] = 1;
+            current.value += item.value;
+            current.weight += item.weight;
+            ++current.next;
+            work.push_back(std::move(current));
+        }
+    }
+
+    return best;
+}
+
+} // namespace
+
+Result dfsRecursive(const Instance& instance) {
+    Result best{0.0, {}};
+    std::vector<unsigned char> selected(instance.items.size(), 0);
+    searchRecursive(instance, 0, 0, 0, selected, best);
+    return best;
+}
+
+Result dfsIterative(const Instance& instance) {
+    return searchWithStack(instance);
+}
+
+Result bfs(const Instance& instance) {
+    return searchWithQueue(instance);
 }

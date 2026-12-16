@@ -1,0 +1,50 @@
+\section{Experimental Setup}
+
+\subsection*{Datasets}
+The repository contains benchmark folders for the following item counts:
+\[
+n\in\{10,20,30,50,75,100,150,250,400,650,1000,1600,2500,4000,10000\}.
+\]
+Each folder contains 1000 rows in an
+\texttt{instances\_n*.csv} file and the matching items in
+\texttt{items\_n*.csv}. The CSV fields used are \texttt{instance\_id}, \texttt{n},
+\texttt{capacity}, \texttt{item\_index}, \texttt{weight}, and \texttt{profit}.
+
+\subsection*{Environment}
+The experiments were executed on Windows using an Intel Core i5-1235U processor,
+12 logical processors, and 16 GB RAM. The C++ executable was compiled with
+MinGW-w64 GCC 6.3.0 and C++17 options \texttt{-O2 -Wall -Wextra}. Python 3.13
+ran the benchmark and plotting scripts.
+
+\subsection*{Measurement protocol}
+Every result contains execution time, process peak working-set memory, instance
+metadata, and status. The repeated runner executes a complete benchmark configuration
+three times and the plot script computes arithmetic means. A per-run timeout is
+reported as \texttt{timeout}; no timeout value is invented or included in averages.
+For operations completing in less than 20 ms, the executable repeats the same
+algorithm call until the measured batch reaches 20 ms (up to 1000 calls) and
+reports the per-call mean. This reduces zero-valued measurements caused by timer
+resolution.
+The repeatable runner supports \texttt{--sizes}, \texttt{--replicates},
+\texttt{--runs}, and \texttt{--timeout}. Executing \texttt{--replicates 0} processes
+every row in a selected benchmark folder. The measurements in this updated report
+use three representative instances per size and three repetitions for $n=10$ and
+$n=20$ exact comparisons, and for DP/greedy comparisons through $n=30$. Exhaustive
+search at $n=30$ uses one representative instance, three repetitions, and a
+2-second per-run timeout. These are representative samples, not all 1000 rows in
+each provided dataset. DP tables are protected by a 512 MiB estimated allocation
+limit; an exceeded limit is reported as \texttt{resource\_limit}.
+
+\begin{table}[H]
+\centering
+\caption{Tools and algorithms}
+\begin{tabular}{lll}
+\toprule
+\textbf{Paradigm} & \textbf{Names} & \textbf{Implementation}\\
+\midrule
+Exhaustive & dfs\_rec, dfs\_it, bfs & src/exhaustive.cpp\\
+Dynamic programming & dp\_td, dp\_bu & src/dp.cpp\\
+Fractional greedy & g\_value, g\_weight, g\_ratio & src/greedy.cpp\\
+\bottomrule
+\end{tabular}
+\end{table}

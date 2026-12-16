@@ -1,0 +1,78 @@
+\documentclass{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{amsmath}
+\usepackage{geometry}
+\usepackage[hidelinks]{hyperref}
+\usepackage{float}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{fancyhdr}
+\usepackage{setspace}
+\geometry{margin=2.2cm}
+\graphicspath{{logo/}{plots/}}
+\setstretch{1.08}
+\pagestyle{plain}
+
+\begin{document}
+\begin{titlepage}
+\centering
+\includegraphics[width=.18\textwidth]{USTHB1.png}\\[0.25cm]
+\textbf{\Large UNIVERSITY OF SCIENCES AND TECHNOLOGY}\\
+\textbf{\Large HOUARI BOUMEDIENE -- USTHB}\\[0.15cm]
+\large Faculty of Computer Science\\
+\large Software Engineering -- Ing 3\\[1.2cm]
+\hrule height 1pt
+\vspace{0.75cm}
+{\Huge\bfseries Project Report}\\[0.35cm]
+{\LARGE Knapsack Problem}\\[0.25cm]
+{\large Implementation and Experimental Performance Analysis}\\
+\vspace{0.75cm}
+\hrule height 1pt
+\vfill
+\begin{tabular}{ll}
+\textbf{Module:} & Advanced Algorithms and Complexity\\
+\textbf{Academic year:} & 2026--2027\\
+\textbf{Source repository:} & \url{https://github.com/Mohamed6seddiki/Algo-Project}\\
+\textbf{Team members:} & SEDDIKI Mohamed\\
+ & MENASRIA Chouaib\\
+ & KACIOUSALAH Ilyes\\
+ & AIT MOHAMMED Rayane\\
+\end{tabular}
+\vfill
+\end{titlepage}
+
+\pagenumbering{roman}
+\section*{Abstract}
+This report presents the implementation and experimental evaluation of exact and
+approximate algorithms for the 0/1 and fractional knapsack problems. It describes
+recursive and iterative exhaustive search, memoization and tabulation dynamic
+programming, and three fractional greedy strategies. The implementations are tested
+with the provided benchmark datasets and compared using execution time, peak memory,
+solution values, and selected items. The report also relates empirical observations
+to theoretical complexity.
+
+\noindent\textbf{Keywords:} knapsack problem, DFS, BFS, dynamic programming,
+fractional knapsack, greedy algorithms, experimental analysis.
+
+\newpage
+\pagenumbering{arabic}
+\tableofcontents
+\listoftables
+\listoffigures
+\newpage
+
+\input{sections/01_introduction}
+\input{sections/02_problem_definition}
+\input{sections/03_algorithms}
+\input{sections/04_experimental_setup}
+\input{sections/05_results}
+\input{sections/06_discussion}
+\input{sections/07_conclusion}
+\input{sections/08_member_contributions}
+\bibliographystyle{plain}
+\bibliography{references}
+\end{document}

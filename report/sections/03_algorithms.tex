@@ -1,0 +1,247 @@
+\section{Algorithm Design and Implementation}
+
+\subsection{Exhaustive Search}
+
+\subsubsection{Recursive DFS}
+Recursive DFS explores the binary decision tree associated with including or
+excluding each item. The state contains the next item, accumulated weight, accumulated
+value, and binary selection vector. Every infeasible include branch is pruned.
+The worst-case time complexity is $O(2^n)$ and the worst-case recursion-stack
+space is $O(n)$. The current selection vector is changed in place; only when a
+better value is found is the selected solution copied into the result.
+
+\begin{verbatim}
+ALGORITHM RecursiveDFS(items, W)
+    bestValue <- 0
+    bestSelection <- empty
+    DFS(0, 0, 0, emptySelection)
+
+PROCEDURE DFS(i, currentWeight, currentValue, selection)
+    IF currentValue > bestValue THEN
+        bestValue <- currentValue
+        bestSelection <- copy(selection)
+    IF i = n THEN
+        RETURN
+
+    DFS(i + 1, currentWeight, currentValue, selection)
+    IF value[i] > 0 AND currentWeight + weight[i] <= W THEN
+        selection[i] <- 1
+        DFS(i + 1, currentWeight + weight[i],
+            currentValue + value[i], selection)
+        selection[i] <- 0
+
+RETURN bestValue, bestSelection
+\end{verbatim}
+
+\subsubsection{Iterative DFS}
+Iterative DFS simulates recursive exploration with an explicit stack. It pushes
+the excluded branch and the included branch as partial states. It updates the
+best solution as each state is visited instead of storing every terminal state.
+The search work stack holds at most $O(n)$ states, but each state contains an
+$O(n)$ selection vector, so this implementation uses $O(n^2)$ worst-case space.
+Its theoretical time remains $O(2^n)$.
+
+\begin{verbatim}
+ALGORITHM IterativeDFS(items, W)
+    work <- empty stack
+    bestValue <- 0
+    bestSelection <- empty
+    work.push(initialState)
+
+    WHILE work is not empty DO
+        state <- work.pop()
+        IF state.value > bestValue THEN
+            bestValue <- state.value
+            bestSelection <- state.selection
+        i <- state.next
+
+        IF i < n THEN
+            excluded <- copy(state)
+            excluded.next <- i + 1
+            work.push(excluded)
+            IF value[i] > 0 AND state.weight + weight[i] <= W THEN
+                included <- copy(state)
+                included.selection[i] <- 1
+                included.value <- state.value + value[i]
+                included.weight <- state.weight + weight[i]
+                included.next <- i + 1
+                work.push(included)
+
+    RETURN bestValue, bestSelection
+\end{verbatim}
+
+\subsubsection{Breadth-First Search}
+BFS uses a FIFO queue and enumerates partial solutions level by level. The queue
+contains states that have made decisions for the same number of items. It has
+worst-case time $O(2^n)$. Unlike DFS, BFS can retain a large level frontier; the
+implementation has a 128 MiB estimated queue-state limit and reports
+\texttt{RESOURCE\_LIMIT} if it is reached. State count is $O(2^n)$ and stored
+selection vectors make the worst-case byte space $O(n2^n)$.
+
+\begin{verbatim}
+ALGORITHM BFS(items, W)
+    workQueue <- empty queue
+    bestValue <- 0
+    bestSelection <- empty
+    workQueue.enqueue(initialState)
+
+    WHILE workQueue is not empty DO
+        state <- workQueue.dequeue()
+        IF state.value > bestValue THEN
+            bestValue <- state.value
+            bestSelection <- state.selection
+        i <- state.next
+
+        IF i < n THEN
+            excluded <- copy(state)
+            excluded.next <- i + 1
+            workQueue.enqueue(excluded)
+
+            IF value[i] > 0 AND state.weight + weight[i] <= W THEN
+                included <- copy(state)
+                included.selection[i] <- 1
+                included.value <- state.value + value[i]
+                included.weight <- state.weight + weight[i]
+                included.next <- i + 1
+                workQueue.enqueue(included)
+
+    RETURN bestValue, bestSelection
+\end{verbatim}
+
+\subsection{Dynamic Programming}
+
+\subsubsection{Top-Down Memoization}
+The top-down state is $\mathrm{dp}(i,r)$, the maximum value obtainable from items
+$i,\ldots,n-1$ with remaining capacity $r$. The recurrence is
+\[
+\mathrm{dp}(i,r)=
+\begin{cases}
+0,&i=n,\\
+\mathrm{dp}(i+1,r),&w_i>r,\\
+\max(\mathrm{dp}(i+1,r),v_i+\mathrm{dp}(i+1,r-w_i)),&w_i\le r.
+\end{cases}
+\]
+The memoization table contains at most $n(W+1)$ states. Time and space are therefore
+$O(nW)$.
+
+\begin{verbatim}
+ALGORITHM DPTopDown(items, W)
+    n <- number of items
+    memo[n][W + 1] <- UNVISITED
+    best <- Solve(0, W)
+    selected <- Reconstruct(memo, W)
+    RETURN best, selected
+
+FUNCTION Solve(i, remaining)
+    IF i = n THEN
+        RETURN 0
+    IF memo[i][remaining] != UNVISITED THEN
+        RETURN memo[i][remaining]
+
+    best <- Solve(i + 1, remaining)
+    IF weight[i] <= remaining THEN
+        take <- value[i] + Solve(i + 1, remaining - weight[i])
+        best <- maximum(best, take)
+
+    memo[i][remaining] <- best
+    RETURN best
+
+PROCEDURE Reconstruct(memo, W)
+    remaining <- W
+    FOR i <- 0 TO n - 1 DO
+        IF weight[i] <= remaining THEN
+            take <- value[i] + Solve(i + 1, remaining - weight[i])
+            exclude <- Solve(i + 1, remaining)
+            IF take >= exclude AND memo[i][remaining] = take THEN
+                SELECT item i
+                remaining <- remaining - weight[i]
+    RETURN selected items
+\end{verbatim}
+
+\subsubsection{Bottom-Up Tabulation}
+Bottom-up DP fills a table $\mathrm{dp}[i][w]$ for the first $i$ items and capacity
+$w$. It does not use recursion. It first computes all table states and then
+reconstructs the selected items by comparing adjacent rows. Time is $O(nW)$ and
+space is $O(nW)$.
+
+\begin{verbatim}
+ALGORITHM DPBottomUp(items, W)
+    n <- number of items
+    dp[n + 1][W + 1] <- 0
+
+    FOR i <- 1 TO n DO
+        FOR w <- 0 TO W DO
+            IF weight[i - 1] > w THEN
+                dp[i][w] <- dp[i - 1][w]
+            ELSE
+                dp[i][w] <- maximum(
+                    dp[i - 1][w],
+                    value[i - 1] + dp[i - 1][w - weight[i - 1]])
+
+    remaining <- W
+    FOR i <- n DOWNTO 1 DO
+        IF dp[i][remaining] != dp[i - 1][remaining] THEN
+            SELECT item i - 1
+            remaining <- remaining - weight[i - 1]
+
+    RETURN dp[n][W], selected items
+\end{verbatim}
+
+\subsection{Fractional Knapsack Greedy Strategies}
+For fractional knapsack, sorting dominates the algorithm. Each complete item is
+added if it fits; if it does not fit, the required fraction is taken and the loop
+ends. The common procedure has worst-case time $O(n\log n)$ and $O(n)$ auxiliary
+space, or $O(n)$ additional copied state in this implementation.
+
+\subsubsection{Highest-Value Strategy}
+\begin{verbatim}
+ALGORITHM GreedyHighestValue(items, W)
+    SORT items by decreasing value
+    TIE-BREAK by increasing item identifier
+    RETURN FillFractionally(items, W)
+\end{verbatim}
+
+\subsubsection{Lowest-Weight Strategy}
+\begin{verbatim}
+ALGORITHM GreedyLowestWeight(items, W)
+    SORT items by increasing weight
+    TIE-BREAK by increasing item identifier
+    RETURN FillFractionally(items, W)
+\end{verbatim}
+
+\subsubsection{Highest-Ratio Strategy}
+\begin{verbatim}
+ALGORITHM GreedyHighestRatio(items, W)
+    SORT items by decreasing value / weight
+    TIE-BREAK by increasing item identifier
+    RETURN FillFractionally(items, W)
+\end{verbatim}
+
+\begin{verbatim}
+PROCEDURE FillFractionally(sortedItems, W)
+    remaining <- W
+    totalValue <- 0
+    selected <- empty
+
+    FOR each item in sortedItems DO
+        IF weight[item] = 0 AND value[item] > 0 THEN
+            selected[item] <- 1
+            totalValue <- totalValue + value[item]
+
+    FOR each item in sortedItems DO
+        IF weight[item] = 0 THEN CONTINUE
+        IF remaining <= 0 THEN BREAK
+
+        IF weight[item] <= remaining THEN
+            fraction <- 1
+        ELSE
+            fraction <- remaining / weight[item]
+
+        selected[item] <- fraction
+        totalValue <- totalValue + fraction * value[item]
+        remaining <- remaining - fraction * weight[item]
+
+        IF fraction < 1 THEN BREAK
+
+    RETURN totalValue, selected
+\end{verbatim}
